@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: "If you use RayMap3R in your research, please cite the ECCV 2026 paper."
+title: "RayMap3R"
+authors:
+  - family-names: Wang
+    given-names: Feiran
+  - family-names: Shang
+    given-names: Zezhou
+  - family-names: Liu
+    given-names: Gaowen
+  - family-names: Yan
+    given-names: Yan
+repository-code: "https://github.com/Brack-Wang/raymap3r"
+url: "https://raymap3r.github.io/"
+preferred-citation:
+  type: conference-paper
+  title: "RayMap3R: Inference-Time RayMap for Dynamic 3D Reconstruction"
+  authors:
+    - family-names: Wang
+      given-names: Feiran
+    - family-names: Shang
+      given-names: Zezhou
+    - family-names: Liu
+      given-names: Gaowen
+    - family-names: Yan
+      given-names: Yan
+  collection-title: "Computer Vision – ECCV 2026"
+  volume: 17072
+  start: 210
+  end: 227
+  year: 2026
+  doi: "10.1007/978-3-032-37135-5_12"
+  url: "https://doi.org/10.1007/978-3-032-37135-5_12"
