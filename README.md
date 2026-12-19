@@ -2,40 +2,30 @@
 
 # RayMap3R: Inference-Time RayMap for Dynamic 3D Reconstruction
 
-This is the official implementation of **RayMap3R**.
+Feiran Wang · Zezhou Shang · Gaowen Liu · Yan Yan
 
-### 🎉 Accepted by ECCV 2026 🎉 
+**[ECCV 2026](https://doi.org/10.1007/978-3-032-37135-5_12) · [arXiv:2603.20588](https://arxiv.org/abs/2603.20588)**
 
-[![Project Page](https://img.shields.io/badge/Project-Page-green)](https://raymap3r.github.io)
-[![arXiv](https://img.shields.io/badge/arXiv-Paper-b31b1b)](https://arxiv.org/abs/2603.20588)
+[![Project Page](https://img.shields.io/badge/Project-Page-green)](https://raymap3r.github.io/)
+[![Paper](https://img.shields.io/badge/Paper-PDF-b31b1b)](https://arxiv.org/pdf/2603.20588)
 
 </div>
+
+**RayMap3R** is the official implementation of our method for **online 3D reconstruction of dynamic scenes from monocular video**. It estimates camera poses, depth and a fused point cloud from RGB frames. When people walk through the scene, it reduces their influence on camera tracking using a frozen CUT3R checkpoint, without retraining or an external segmentation network.
+
+[Run on a video](#run-inference) · [Compare camera trajectories](#camera-trajectory-error) · [Cite the paper](#citation)
 
 <div align="center">
-<img src="asset/teaser.png" width="90%">
+<img src="asset/teaser.png" alt="Camera trajectories and point clouds on a dynamic sequence" width="90%">
 </div>
 
-<p align="center"><b>Streaming 3D Reconstruction for Dynamic Scenes.</b> Existing streaming methods such as CUT3R and TTT3R can suffer from camera drift caused by moving objects. RayMap3R identifies and suppresses dynamic regions at inference time without additional training or external models.</p>
+## When to use RayMap3R
 
-If you find this repository useful, please give it a star🌟 and consider citing our paper!
+**Does a moving foreground make your camera trajectory drift?** Compare RayMap3R with CUT3R and TTT3R when the goal is to recover camera motion and scene geometry. The model compares depth predicted with RGB and camera rays to depth predicted from rays alone. Where the two disagree, the model can reduce how much the current observation changes its memory. The output contains camera poses and scene points. Tracking the trajectory of each moving person is a separate task.
 
----
+**Does scale jump after a memory reset?** The method in the paper reconstructs a shared frame on both sides of each reset. A [Sim(3) alignment](https://arxiv.org/html/2603.20588v1#S3.SS4) transfers scale, rotation and translation to the new segment. This keeps segments in a common coordinate system. State-aware smoothing further stabilizes camera motion.
 
-## Overview
-
-Streaming feed-forward 3D reconstruction enables real-time joint estimation of scene geometry and camera poses from RGB images. However, without explicit dynamic reasoning, streaming models can be affected by moving objects, causing artifacts and drift.
-
-**RayMap3R** is a training-free streaming framework that addresses this by exploiting a key observation: **RayMap predictions exhibit a static-scene bias**. When only camera rays are provided without the actual image, the model reconstructs only the static background and ignores dynamic objects. We leverage this bias to identify and suppress dynamic regions at inference time.
-
-### Key Features
-
-- **Static-Scene Bias Discovery** &mdash; RayMap-only predictions inherently ignore dynamic objects, providing a built-in signal for dynamic identification without external models
-- **Dual-Branch Inference** &mdash; Contrasts image-based and RayMap-only predictions to derive per-pixel staticness weights that gate memory updates
-- **Reset Metric Alignment** &mdash; Aligns point clouds before and after memory resets via Sim(3) estimation for globally consistent geometry
-- **State-Aware Smoothing** &mdash; Adaptively smooths trajectories using acceleration and state change magnitude as an uncertainty signal
-- **Real-time & Constant Memory** &mdash; Processes video streams with constant memory usage and real-time efficiency
-
-
+**中文简介**　用单目视频做流式三维重建时，行人经过可能引起相机轨迹漂移。RayMap3R 利用同一模型两次深度预测的差异，降低动态区域对记忆更新的影响，无需重新训练或外部分割模型。长视频中，系统用重置前后重复的一帧对齐两段点云的尺度和位姿。
 
 ---
 
@@ -66,6 +56,18 @@ Streaming feed-forward 3D reconstruction enables real-time joint estimation of s
 ---
 
 ## Results
+
+### Camera trajectory error
+
+Absolute trajectory error (ATE, lower is better) for three online methods. The values come from [Table 2 of the paper](https://arxiv.org/html/2603.20588v1#S4.T2). The final row measures the complete system.
+
+| Method | Sintel | TUM-dyn | ScanNet |
+|:---|---:|---:|---:|
+| CUT3R | 0.208 | 0.031 | 0.098 |
+| TTT3R | 0.210 | 0.019 | 0.065 |
+| **RayMap3R** | **0.166** | **0.018** | **0.064** |
+
+[Download these results as CSV](results/camera-ate.csv)
 
 ### Qualitative Comparison
 
@@ -102,13 +104,11 @@ cd src/croco/models/curope && python setup.py build_ext --inplace && cd -
 
 RayMap3R is **training-free** and reuses the public CUT3R checkpoint. Download
 `cut3r_512_dpt_4_64.pth` from [CUT3R](https://github.com/CUT3R/CUT3R) and place it
-under `weights/`:
-
-```
-weights/cut3r_512_dpt_4_64.pth
-```
+under `weights/`.
 
 ### Run inference
+
+For a quick check, run the first 30 frames from a directory.
 
 ```bash
 python infer.py \
@@ -118,12 +118,23 @@ python infer.py \
     --size 512
 ```
 
+For a video file, set `--num_frames 0` to lift the default 30-frame limit in the [inference script](infer.py). For a quick test, start with a short clip.
+
+```bash
+python infer.py --video input.mp4 --weights weights/cut3r_512_dpt_4_64.pth \
+    --num_frames 0 --output_dir ./output-video
+```
+
+Inspect `poses_c2w.npy` for camera-to-world matrices, `trajectory.txt` for frame indices and translations, and `pointcloud.ply` for the fused geometry.
+
+**Long-video runs.** In the [June 29 release](https://github.com/Brack-Wang/raymap3r/tree/3be79cd660ddf548cb2b6fcda85ddf197baba707), `--reset_interval` controls the input reset flags (default 50 frames). The [model](https://github.com/Brack-Wang/raymap3r/blob/3be79cd660ddf548cb2b6fcda85ddf197baba707/src/dust3r/model.py#L1980-L2017) also triggers alignment at positive frame indices divisible by 100, counting from zero. Check stderr for `reset-ICP` warnings before evaluating a long trajectory. A `reset-ICP apply` warning means the pose correction failed for that frame.
+
 Pass a directory of RGB frames (sorted lexicographically) to `--frames_dir`, or a
 video file to `--video`. Outputs (per-frame depth / confidence / color, camera
 intrinsics & poses, the camera trajectory, and a fused world point cloud `.ply`)
 are written to `--output_dir`. The run is headless (no viewer required).
 
-RayMap3R is fully automatic: during a short warm-up it measures camera rotation per
+During a short warm-up, RayMap3R measures camera rotation per
 sequence and selects the per-frame update rule and state-aware smoothing accordingly,
 then applies the dual-branch staticness gate (Sec. 3). No flags are needed.
 
@@ -131,18 +142,28 @@ then applies the dual-branch staticness gate (Sec. 3). No flags are needed.
 
 ## Citation
 
-If you find this work useful, please consider citing:
+If you use RayMap3R in your research, please cite the [ECCV 2026 paper](https://doi.org/10.1007/978-3-032-37135-5_12).
 
 ```bibtex
-@article{wang2026raymap3r,
-  title={RayMap3R: Inference-Time RayMap for Dynamic 3D Reconstruction},
+@inproceedings{wang2026raymap3r,
+  title={{RayMap3R}: Inference-Time {RayMap} for Dynamic {3D} Reconstruction},
   author={Wang, Feiran and Shang, Zezhou and Liu, Gaowen and Yan, Yan},
-  journal={arXiv preprint arXiv:2603.20588},
-  year={2026}
+  booktitle={Computer Vision -- ECCV 2026},
+  series={Lecture Notes in Computer Science},
+  volume={17072},
+  pages={210--227},
+  publisher={Springer Nature Switzerland},
+  year={2026},
+  doi={10.1007/978-3-032-37135-5_12},
+  eprint={2603.20588},
+  archivePrefix={arXiv},
+  url={https://doi.org/10.1007/978-3-032-37135-5_12}
 }
 ```
 
 ---
+
+If this repository helps your research, a GitHub star is always appreciated.
 
 ## Acknowledgements
 

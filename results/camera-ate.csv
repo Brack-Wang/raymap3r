@@ -1,0 +1,4 @@
+method,Sintel,TUM-dyn,ScanNet,metric,lower_is_better,source
+CUT3R,0.208,0.031,0.098,ATE,true,https://arxiv.org/html/2603.20588v1#S4.T2
+TTT3R,0.210,0.019,0.065,ATE,true,https://arxiv.org/html/2603.20588v1#S4.T2
+RayMap3R,0.166,0.018,0.064,ATE,true,https://arxiv.org/html/2603.20588v1#S4.T2
