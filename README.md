@@ -23,7 +23,7 @@ Feiran Wang · Zezhou Shang · Gaowen Liu · Yan Yan
 
 **Does a moving foreground make your camera trajectory drift?** Compare RayMap3R with CUT3R and TTT3R when the goal is to recover camera motion and scene geometry. The model compares depth predicted with RGB and camera rays to depth predicted from rays alone. Where the two disagree, the model can reduce how much the current observation changes its memory. The output contains camera poses and scene points. Tracking the trajectory of each moving person is a separate task.
 
-**Does scale jump after a memory reset?** We reconstruct a shared frame on both sides of each reset. A [Sim(3) alignment](https://arxiv.org/html/2603.20588v1#S3.SS4) transfers scale, rotation and translation to the new segment. This keeps segments in a common coordinate system. State-aware smoothing further stabilizes camera motion.
+**Does scale jump after a memory reset?** The method in the paper reconstructs a shared frame on both sides of each reset. A [Sim(3) alignment](https://arxiv.org/html/2603.20588v1#S3.SS4) transfers scale, rotation and translation to the new segment. This keeps segments in a common coordinate system. State-aware smoothing further stabilizes camera motion.
 
 **中文简介**　用单目视频做流式三维重建时，行人经过可能引起相机轨迹漂移。RayMap3R 利用同一模型两次深度预测的差异，降低动态区域对记忆更新的影响，无需重新训练或外部分割模型。长视频中，系统用重置前后重复的一帧对齐两段点云的尺度和位姿。
 
@@ -118,14 +118,16 @@ python infer.py \
     --size 512
 ```
 
-To see what happens across a memory reset, use a video with more than 50 frames. The [inference script](infer.py) caps the input at 30 frames by default. Set `--num_frames 0` to process the full clip.
+For a video file, set `--num_frames 0` to lift the default 30-frame limit in the [inference script](infer.py). For a quick test, start with a short clip.
 
 ```bash
 python infer.py --video input.mp4 --weights weights/cut3r_512_dpt_4_64.pth \
-    --num_frames 0 --reset_interval 50 --output_dir ./output-video
+    --num_frames 0 --output_dir ./output-video
 ```
 
 Inspect `poses_c2w.npy` for camera-to-world matrices, `trajectory.txt` for frame indices and translations, and `pointcloud.ply` for the fused geometry.
+
+**Long-video runs.** In the [June 29 release](https://github.com/Brack-Wang/raymap3r/tree/3be79cd660ddf548cb2b6fcda85ddf197baba707), `--reset_interval` controls the input reset flags (default 50 frames). The [model](https://github.com/Brack-Wang/raymap3r/blob/3be79cd660ddf548cb2b6fcda85ddf197baba707/src/dust3r/model.py#L1980-L2017) also triggers alignment at positive frame indices divisible by 100, counting from zero. Check stderr for `reset-ICP` warnings before evaluating a long trajectory. A `reset-ICP apply` warning means the pose correction failed for that frame.
 
 Pass a directory of RGB frames (sorted lexicographically) to `--frames_dir`, or a
 video file to `--video`. Outputs (per-frame depth / confidence / color, camera
